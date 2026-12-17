@@ -1,10 +1,11 @@
 """プロフィール用の SVG を assets/ に生成する。標準ライブラリだけで動く。
 
     python build/build.py            # 全部
-    python build/build.py --offline  # GitHub API を使わないもの(hero, stack)だけ
+    python build/build.py --offline  # GitHub API を使わないもの(hero, stack, full)だけ
 
 グラフの集計には環境変数 GITHUB_TOKEN が必要。
 """
+import datetime as dt
 import json
 import math
 import os
@@ -45,6 +46,8 @@ LOOP = 14        # 1 周期の秒数
 START = 4.6      # 表示した瞬間の位置(秒)。ノードが熱くなった場面から始める
 LIMIT = 70.0     # 安全閾値
 NODES = 4
+JST = dt.timezone(dt.timedelta(hours=9))
+DEADLINE = dt.date(2027, 1, 16)  # 特研論文
 
 
 def simulate():
@@ -167,6 +170,7 @@ def hero(c):
 STACK = [
     ("デバイス", ["raspberrypi", "espressif"]),
     ("インフラ", ["docker", "kubernetes", "ansible", "nginx", "googlecloud"]),
+    ("監視", ["hyperdx", "clickhouse", "grafana", "apachesuperset", "netdata"]),
     ("アプリ", ["python", "fastapi", "mysql", "firebase"]),
 ]
 
@@ -180,7 +184,8 @@ def stack(c):
         out.append(f'<text x="2" y="{cy + 5}" font-size="15" fill="{c["sub"]}">{label}</text>')
         for i, key in enumerate(items):
             x = 104 + i * 147
-            out.append(f'<path transform="translate({x} {cy - 12})" d="{icons[key]["d"]}" fill="{c["teal"]}"/>'
+            out.append(f'<path transform="translate({x} {cy - 12}) scale({24 / icons[key].get("box", 24):.4f})" d="{icons[key]["d"]}" '
+                       f'fill-rule="evenodd" fill="{c["teal"]}"/>'
                        f'<text x="{x + 33}" y="{cy + 5}" font-size="15" fill="{c["ink"]}">{icons[key]["name"]}</text>')
         if r:
             out.append(f'<path d="M0 {cy - row / 2}H{W}" stroke="{c["line"]}"/>')
@@ -212,11 +217,18 @@ def fetch():
         if not repo["fork"] and not repo["private"]:
             for name, size in api(repo["languages_url"]).items():
                 langs[name] = langs.get(name, 0) + size
-    return cal["totalContributions"], weeks, langs
+    pushes = []
+    for page in (1, 2, 3):
+        events = api(f"https://api.github.com/users/{USER}/events/public?per_page=100&page={page}")
+        pushes += [dt.datetime.fromisoformat(e["created_at"].replace("Z", "+00:00")).astimezone(JST).hour
+                   for e in events if e["type"] == "PushEvent"]
+        if len(events) < 100:
+            break
+    return cal["totalContributions"], weeks, langs, pushes
 
 
 def activity(c, data):
-    total, weeks, langs = data
+    total, weeks, langs, _ = data
     h = 236
     x0, x1, base, top = 28, 520, 190, 84
     peak = max(1, max(n for _, n in weeks))
@@ -250,11 +262,141 @@ def activity(c, data):
     return svg(W, h, f"直近1年の contributions は {total:,} 件。言語は " + "、".join(n for n, _ in rows), body)
 
 
+# ---------------------------------------------------------------- 監視室(ほぼ意味はない)
+LOGS = [
+    ("INFO", "fan", "今日も静かです"),
+    ("INFO", "node-1", "42℃ 快適"),
+    ("WARN", "node-2", "66℃ ちょっと本気出してる"),
+    ("WARN", "node-3", "隣が熱い"),
+    ("INFO", "node-2", "わざとじゃない"),
+    ("INFO", "kalman", "たぶん 67.4℃。たぶん"),
+    ("ERROR", "fan", "呼ばれたので回ります"),
+    ("INFO", "node-4", "何の話？"),
+    ("INFO", "fan", "止まります。また静かです"),
+    ("DEBUG", "laur", "このログに意味はない"),
+]
+MOODS = ["快適", "暑い", "隣のせい", "反省中"]
+
+
+def monitor(c, data):
+    pushes = data[3]
+    h, gap, css = 366, 12, []
+    css.append("@media(prefers-reduced-motion:reduce){.l{animation-play-state:paused!important}}")
+
+    def panel(x, y, w, ph, title):
+        return (f'<rect x="{x}" y="{y}" width="{w}" height="{ph}" rx="8" fill="{c["bg"]}"/>'
+                f'<text x="{x + 16}" y="{y + 27}" font-size="14" fill="{c["sub"]}">{title}</text>')
+
+    def big(x, y, text, color, unit="", size=34):
+        return (f'<text x="{x}" y="{y}" font-size="{size}" font-weight="700" fill="{color}">{text}'
+                f'<tspan font-size="17" dx="3">{unit}</tspan></text>')
+
+    out = []
+    pw, ph = (W - 3 * gap) / 4, 118
+    px = [i * (pw + gap) for i in range(4)]
+
+    left = (DEADLINE - dt.datetime.now(JST).date()).days
+    out.append(panel(px[0], 0, pw, ph, "論文〆切まで"))
+    if left > 0:
+        out.append(big(px[0] + 16, 74, left, c["hot"] if left <= 14 else c["gold"], "日"))
+        note = "まだ慌てる時間じゃない" if left > 30 else "そろそろ慌てる時間" if left > 14 else "慌てている"
+    else:
+        out.append(big(px[0] + 16, 74, "終了", c["teal"]))
+        note = "出したはず"
+    out.append(f'<text x="{px[0] + 16}" y="100" font-size="13" fill="{c["sub"]}">{note}</text>')
+
+    night = sum(1 for p in pushes if p < 5)
+    out.append(panel(px[1], 0, pw, ph, "深夜 push 率"))
+    out.append(big(px[1] + 16, 74, round(100 * night / len(pushes)) if pushes else "--", c["teal"], "%"))
+    verdict = "0〜5時。" + ("寝てくれ" if pushes and night / len(pushes) > .15 else "意外と寝ている")
+    out.append(f'<text x="{px[1] + 16}" y="100" font-size="13" fill="{c["sub"]}">{verdict}</text>')
+
+    out.append(panel(px[2], 0, pw, ph, "node-2 の機嫌"))
+    n = len(MOODS)
+    css.append(f"@keyframes mood{{0%,{100 / n - 1:.1f}%{{opacity:1}}{100 / n:.1f}%,99%{{opacity:0}}100%{{opacity:1}}}}"
+               f".mood{{animation:mood {n * 3}s linear infinite}}")
+    for i, m in enumerate(MOODS):
+        color = (c["teal"], c["hot"], c["hot"], c["gold"])[i]
+        out.append(f'<g class="l mood" style="animation-delay:{(i - n) * 3}s" opacity="{int(i == 0)}">{big(px[2] + 16, 73, m, color, size=30)}</g>')
+    out.append(f'<text x="{px[2] + 16}" y="100" font-size="13" fill="{c["sub"]}">サンプリング周期: 気分</text>')
+
+    out.append(panel(px[3], 0, pw, ph, "このパネルの意味"))
+    out.append(f'<text x="{px[3] + pw / 2}" y="76" font-size="23" text-anchor="middle" fill="{c["sub"]}">No data</text>')
+
+    # 時間帯ごとの push
+    y0, ph2, w1 = ph + gap, h - ph - gap, 348
+    out.append(panel(0, y0, w1, ph2, f"push した時刻（直近 {len(pushes)} 回）"))
+    count = [pushes.count(i) for i in range(24)]
+    peak, base, step = max(max(count), 1), y0 + ph2 - 40, (w1 - 32) / 24
+    for i, v in enumerate(count):
+        bh = max(2, v / peak * 138)
+        out.append(f'<rect x="{16 + i * step:.1f}" y="{base - bh:.1f}" width="{step - 3:.1f}" height="{bh:.1f}" rx="2" '
+                   f'fill="{c["line"] if not v else c["hot"] if v == peak else c["gold"] if i < 5 else c["teal"]}"/>')
+    for i in (0, 6, 12, 18):
+        out.append(f'<text x="{16 + i * step:.1f}" y="{base + 22}" font-size="13" fill="{c["sub"]}">{i}時</text>')
+
+    # ログ
+    lx, lw, lh = w1 + gap, W - w1 - gap, 27
+    out.append(panel(lx, y0, lw, ph2, "ログ"))
+    out.append(f'<circle class="l live" cx="{W - 62}" cy="{y0 + 22}" r="4" fill="{c["hot"]}"/>'
+               f'<text x="{W - 52}" y="{y0 + 27}" font-size="13" fill="{c["sub"]}">LIVE</text>')
+    css.append("@keyframes live{50%{opacity:.25}}.live{animation:live 2s ease-in-out infinite}")
+    k = len(LOGS)
+    rows = "".join(f"{100 * i / k:.2f}%,{100 * (i + .82) / k:.2f}%{{transform:translateY({-i * lh}px)}}" for i in range(k))
+    css.append(f"@keyframes log{{{rows}100%{{transform:translateY({-k * lh}px)}}}}.log{{animation:log {k * 1.8:.0f}s ease-in-out infinite}}")
+    tone = {"INFO": c["teal"], "WARN": c["gold"], "ERROR": c["hot"], "DEBUG": c["sub"]}
+    lines = []
+    for i in range(2 * k):
+        level, who, msg = LOGS[i % k]
+        yy = y0 + 60 + i * lh
+        lines.append(f'<rect x="{lx + 16}" y="{yy - 12}" width="3" height="15" rx="1.5" fill="{tone[level]}"/>'
+                     f'<text class="m" x="{lx + 28}" y="{yy}" font-size="13" fill="{tone[level]}">{level}</text>'
+                     f'<text class="m" x="{lx + 84}" y="{yy}" font-size="13" fill="{c["sub"]}">{who}</text>'
+                     f'<text x="{lx + 150}" y="{yy}" font-size="15" fill="{c["ink"]}">{msg}</text>')
+    css.append(".m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}")
+    out.append(f'<clipPath id="logs"><rect x="{lx}" y="{y0 + 42}" width="{lw}" height="{7 * lh}"/></clipPath>'
+               f'<g clip-path="url(#logs)"><g class="l log">{"".join(lines)}</g></g>')
+    css.append(css.pop(0))
+    return svg(W, h, "Laur3121 監視室。ほぼ意味のないダッシュボード", "".join(out), "".join(css))
+
+
+# ---------------------------------------------------------------- 押すな
+def full_power(c):
+    h, fx, fy, r = 250, 150, 125, 92
+    css = [".spin{animation:spin .5s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}",
+           ".wind{animation:wind 1.1s linear infinite}@keyframes wind{0%{transform:translateX(-160px);opacity:0}25%{opacity:.8}100%{transform:translateX(420px);opacity:0}}",
+           "@keyframes blow{0%,18%{transform:none;opacity:1}24%{transform:translate(4px,-3px) rotate(8deg)}"
+           "30%{transform:none}50%,88%{transform:translate(620px,var(--dy)) rotate(var(--r));opacity:0}89%{transform:none;opacity:0}100%{transform:none;opacity:1}}"
+           ".ch{animation:blow 7s ease-in infinite;transform-box:fill-box;transform-origin:center}",
+           "@keyframes after{0%,56%{opacity:0}60%,86%{opacity:1}89%,100%{opacity:0}}.after{animation:after 7s linear infinite}",
+           "@media(prefers-reduced-motion:reduce){.spin,.wind,.ch,.after{animation:none}}"]
+    rnd = random.Random(7)
+    blade = "M0 -16C-10 -38 -6 -68 24 -76C46 -66 42 -32 14 -10Z"
+    text, size = "静かに冷やす。", 50
+    chars = "".join(
+        f'<text class="ch" x="{330 + i * 54}" y="142" font-size="{size}" font-weight="700" fill="{c["ink"]}" '
+        f'style="--dy:{rnd.randint(-110, 110)}px;--r:{rnd.randint(-540, 540)}deg;animation-delay:{(len(text) - 1 - i) * .09:.2f}s">{ch}</text>'
+        for i, ch in enumerate(text))
+    wind = "".join(
+        f'<path class="wind" style="animation-delay:-{rnd.random() * 1.1:.2f}s" d="M{260 + rnd.randint(0, 130)} {28 + i * 22}h{rnd.randint(60, 150)}" '
+        f'stroke="{c["teal"]}" stroke-width="2.5" stroke-linecap="round" opacity="0"/>' for i in range(10))
+    body = (f'<clipPath id="card"><rect width="{W}" height="{h}" rx="14"/></clipPath><g clip-path="url(#card)">'
+            f'<rect width="{W}" height="{h}" fill="{c["bg"]}"/>{wind}{chars}'
+            f'<text class="after" x="330" y="138" font-size="30" font-weight="700" fill="{c["hot"]}" opacity="0">だから押すなって言ったのに</text>'
+            f'<circle cx="{fx}" cy="{fy}" r="{r}" fill="{c["board"]}" stroke="{c["teal"]}" stroke-width="4"/>'
+            f'<g transform="translate({fx} {fy})"><g class="spin">'
+            + "".join(f'<path d="{blade}" transform="rotate({a})" fill="{c["teal"]}"/>' for a in (0, 120, 240))
+            + f'</g><circle r="16" fill="{c["gold"]}"/></g></g>')
+    return svg(W, h, "ファンが全開になり「静かに冷やす。」の文字が吹き飛ぶ", body, "".join(css))
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     data = None if "--offline" in sys.argv else fetch()
     for theme, colors in THEMES.items():
         (OUT / f"hero-{theme}.svg").write_text(hero(colors), encoding="utf-8")
         (OUT / f"stack-{theme}.svg").write_text(stack(colors), encoding="utf-8")
+        (OUT / f"full-{theme}.svg").write_text(full_power(colors), encoding="utf-8")
         if data:
+            (OUT / f"monitor-{theme}.svg").write_text(monitor(colors, data), encoding="utf-8")
             (OUT / f"activity-{theme}.svg").write_text(activity(colors, data), encoding="utf-8")
