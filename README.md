@@ -1,25 +1,36 @@
-<p align="left">
-  <a href="https://github.com/Laur3121">
-    <img height="20" src="https://komarev.com/ghpvc/?username=Laur3121" />
-  </a>
-  <a href="https://github.com/Laur3121">
-    <img height="20" src="https://img.shields.io/github/followers/Laur3121?label=follow&logo=github&style=flat" />
-  </a>
-  <a href="http://qiita.com/Laur">
-    <img height="20" src="https://qiita-badge.apiapi.app/s/Laur/posts.svg" />
-  </a>
-  <a href="http://qiita.com/Laur">
-    <img height="20" src="https://qiita-badge.apiapi.app/s/Laur/contributions.svg" />
-  </a>
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
+  <img src="assets/hero-light.svg" width="100%" alt="Laur3121 — 小さなコンピュータを、静かに冷やす。熱を推定して、必要なときだけファンを回す研究をしています">
+</picture>
 </p>
 
-[![typograssy](https://typograssy.deno.dev/api?text=Hello%20world!)](https://github.com/kawarimidoll/typograssy)
+高専の専攻科2年です。Raspberry Pi を密に並べると、隣のノードの排熱で温度が上がります。
+その影響をカルマンフィルタで推定し、スロットリングを避けながら、ファンをできるだけ回さない制御を研究しています。
 
-<!-- ([![My Skills](https://skillicons.dev/icons?i=js,html,css,react,nodejs)](https://skillicons.dev)コメントアウトですこれ -->
-## My Slills
-<div style="display: flex; align-items: flex-start;"><img src="https://techstack-generator.vercel.app/python-icon.svg" alt="icon" width="65" height="65" /><img src="https://techstack-generator.vercel.app/docker-icon.svg" alt="icon" width="65" height="65" /><img src="https://techstack-generator.vercel.app/kubernetes-icon.svg" alt="icon" width="65" height="65" /><img src="https://techstack-generator.vercel.app/nginx-icon.svg" alt="icon" width="65" height="65" /><img src="https://techstack-generator.vercel.app/mysql-icon.svg" alt="icon" width="65" height="65" /><img src="https://techstack-generator.vercel.app/raspberrypi-icon.svg" alt="icon" width="65" height="65" /></div>
+## つくったもの
 
-## Stats
-![](http://github-profile-summary-cards.vercel.app/api/cards/profile-details?username=Laur3121&theme=gruvbox)
-![](http://github-profile-summary-cards.vercel.app/api/cards/repos-per-language?username=Laur3121&theme=gruvbox)
-<!--![](http://github-profile-summary-cards.vercel.app/api/cards/stats?username=Laur3121&theme=gruvbox)-->
+- **[edge-thermal-control](https://github.com/Laur3121/edge-thermal-control)**: 上の研究の本体。熱モデル、状態推定、ファン制御、実験一式（進行中）
+- **[liveman-ICMP](https://github.com/Laur3121/liveman-ICMP)**: ICMP パケットを自作して、複数ホストの疎通を同時に見張る監視ツール
+- **[歯みがき RPG](https://github.com/Laur3121/hackthon_hacku2026_techtechtechnology)**: Hack U 2026 のチーム作品。ESP32 のファームウェア、API、クラウドを担当
+- **[ansible-lemp-dashboard](https://github.com/Laur3121/ansible-lemp-dashboard)**: LEMP 環境と Netdata の監視を Ansible で一括構築（[解説記事](https://qiita.com/Laur/items/20013f8abc98155e21f0)）
+
+## 使っている技術
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/stack-dark.svg">
+  <img src="assets/stack-light.svg" width="100%" alt="Raspberry Pi、ESP32、Docker、Kubernetes、Ansible、Nginx、Google Cloud、Python、FastAPI、MySQL、Firebase">
+</picture>
+</p>
+
+## 最近の活動
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/activity-dark.svg">
+  <img src="assets/activity-light.svg" width="100%" alt="直近1年の週ごとの contributions と、公開リポジトリの言語の割合">
+</picture>
+</p>
+
+記事は [Qiita](https://qiita.com/Laur) に書いています。
